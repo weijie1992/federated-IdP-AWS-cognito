@@ -1,0 +1,19 @@
+{
+  "name": "cognito-nuxt-demo",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "aws-amplify": "^6.16.4",
+    "nuxt": "^3.13.0"
+  },
+  "devDependencies": {
+    "@nuxt/devtools": "latest",
+    "@types/node": "^25.6.0"
+  }
+}
