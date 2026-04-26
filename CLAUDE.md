@@ -33,27 +33,34 @@ See `docs/COGNITO_SETUP.md` for the step-by-step AWS Console guide.
 ```
 cognito-nuxt-demo/
 ├── CLAUDE.md                        ← you are here
+├── COGNITO_SETUP.md                 ← AWS Console setup guide (do this first)
 ├── docs/
-│   ├── COGNITO_SETUP.md             ← AWS Console setup guide (do this first)
 │   ├── architecture.md              ← full auth flow + concept explanations
 │   └── zero-trust-concepts.md       ← zero trust, IdP, MFA, AVA theory notes
-├── .env.example                     ← copy to .env and fill in Cognito values
-├── nuxt.config.ts                   ← ssr: false, runtimeConfig for env vars
-├── app.vue                          ← root: calls checkAuth() on every mount
-├── plugins/
-│   └── amplify.client.ts            ← Amplify.configure() — runs once on boot
-├── composables/
-│   └── useAuth.ts                   ← shared auth state: user, login, logout, checkAuth
-├── middleware/
-│   └── auth.ts                      ← route guard: redirects to / if not authenticated
-├── pages/
-│   ├── index.vue                    ← public home page with Sign In button
-│   ├── auth/
-│   │   └── callback.vue             ← handles ?code= redirect from Cognito
-│   └── dashboard.vue                ← protected page (uses auth middleware)
-└── assets/
-    └── css/
-        └── main.css                 ← design tokens + all component styles
+├── app/                             ← Nuxt project (self-contained)
+│   ├── nuxt.config.ts               ← ssr: false, runtimeConfig for env vars
+│   ├── package.json                 ← dependencies and scripts
+│   ├── .env                         ← Cognito env vars (not committed)
+│   ├── .env.example                 ← copy to .env and fill in Cognito values
+│   ├── app.vue                      ← root: calls checkAuth() on every mount
+│   ├── plugins/
+│   │   └── amplify.client.ts        ← Amplify.configure() — runs once on boot
+│   ├── composables/
+│   │   └── useAuth.ts               ← shared auth state: user, login, logout, checkAuth
+│   ├── middleware/
+│   │   └── auth.ts                  ← route guard: redirects to / if not authenticated
+│   ├── pages/
+│   │   ├── index.vue                ← public home page with Sign In button
+│   │   ├── auth/
+│   │   │   └── callback.vue         ← handles ?code= redirect from Cognito
+│   │   └── dashboard.vue            ← protected page (uses auth middleware)
+│   ├── server/
+│   │   └── api/
+│   │       └── me.get.ts            ← protected API route (verifies access token)
+│   └── assets/
+│       └── css/
+│           └── main.css             ← design tokens + all component styles
+└── infra/                           ← (future) IaC code
 ```
 
 ---
@@ -112,7 +119,7 @@ These claims come from the OIDC scopes: `openid email profile`.
 
 ## Environment Variables
 
-All env vars are in `.env` (copy from `.env.example`).
+All env vars are in `app/.env` (copy from `app/.env.example`).
 They are accessed via `useRuntimeConfig().public.*` in components/composables.
 
 | Variable | Where to find it |
@@ -128,8 +135,9 @@ They are accessed via `useRuntimeConfig().public.*` in components/composables.
 ## Running Locally
 
 ```bash
+cd app
 cp .env.example .env
-# fill in .env values (requires Cognito setup — see docs/COGNITO_SETUP.md)
+# fill in .env values (requires Cognito setup — see COGNITO_SETUP.md)
 
 npm install
 npm run dev
@@ -140,10 +148,10 @@ npm run dev
 
 ## What Is Not Done Yet
 
-- [ ] Cognito User Pool not created (user must follow `docs/COGNITO_SETUP.md`)
-- [ ] `.env` not filled in
-- [ ] GitLab OIDC federation (optional — needs GitLab admin access to create OAuth app)
-- [ ] No backend API calls yet — dashboard shows token claims only
+- [x] Cognito User Pool created
+- [x] `.env` filled in
+- [x] GitLab OIDC federation configured (sgts-gitlab)
+- [x] Backend API route (`server/api/me.get.ts`) with access token verification
 - [ ] No logout redirect tested end-to-end
 - [ ] No error boundary for expired tokens mid-session
 
@@ -164,6 +172,8 @@ npm run dev
 ## Useful Commands
 
 ```bash
+# All commands run from the app/ directory
+cd app
 npm run dev          # start dev server
 npm run build        # production build
 npm run preview      # preview production build locally
