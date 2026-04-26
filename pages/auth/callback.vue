@@ -29,21 +29,22 @@
 // 5. We call checkAuth() to populate our user state
 // 6. Redirect to dashboard
 
-definePageMeta({ middleware: [] }) // No auth guard on callback itself
+definePageMeta({ middleware: [] }); // No auth guard on callback itself
 
-const error = ref<string | null>(null)
-const { checkAuth } = useAuth()
+const error = ref<string | null>(null);
+
+const { checkAuth } = useAuth();
 
 onMounted(async () => {
   try {
     // Amplify automatically handles the ?code= param in the URL.
     // Just calling checkAuth() after a short tick is enough —
     // Amplify processes the code exchange internally on page load.
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    await checkAuth()
-    await navigateTo('/dashboard')
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await checkAuth();
+    await navigateTo('/dashboard');
   } catch (e: any) {
-    error.value = e?.message || 'Unknown error during authentication'
+    error.value = e?.message || 'Unknown error during authentication';
   }
-})
+});
 </script>

@@ -16,7 +16,10 @@
 
     <main class="hero">
       <!-- Auth required banner -->
-      <div v-if="route.query.reason === 'auth_required'" class="banner banner-warn">
+      <div
+        v-if="route.query.reason === 'auth_required'"
+        class="banner banner-warn"
+      >
         🔒 You need to sign in to access that page.
       </div>
 
@@ -27,8 +30,8 @@
           <span class="accent">actually makes sense</span>
         </h1>
         <p class="hero-sub">
-          A minimal demo showing Cognito Hosted UI with native login
-          and GitLab OIDC federation — Authorization Code Grant flow.
+          A minimal demo showing Cognito Hosted UI with native login and GitLab
+          OIDC federation — Authorization Code Grant flow.
         </p>
 
         <div class="hero-actions">
@@ -43,7 +46,8 @@
             </button>
             <p class="hint">
               This opens Cognito's Hosted UI — you'll see both<br />
-              <strong>username/password</strong> and <strong>GitLab SSO</strong> options
+              <strong>username/password</strong> and
+              <strong>GitLab SSO</strong> options
             </p>
           </template>
         </div>
@@ -80,9 +84,12 @@
 </template>
 
 <script setup lang="ts">
-const route = useRoute()
-const { user, isAuthenticated, login, logout } = useAuth()
+import { useRoute } from 'nuxt/app';
+import { useAuth } from '../composables/useAuth';
+
+const route = useRoute();
+const { user, isAuthenticated, login, logout } = useAuth();
 
 // Public page — no middleware, anyone can visit
-definePageMeta({ middleware: [] })
+definePageMeta({ middleware: [] });
 </script>

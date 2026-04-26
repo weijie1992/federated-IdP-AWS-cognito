@@ -59,6 +59,54 @@ Captured from learning session. This explains how every piece fits together.
 
 ---
 
+## Login Flow — Sequence Diagram
+
+```mermaid
+sequenceDiagram
+    participant User as User (Browser)
+    participant App as Nuxt App
+    participant Amplify as Amplify SDK
+    participant Cognito as Cognito Hosted UI
+    participant GitLab as GitLab OIDC
+    participant Pool as Cognito User Pool
+
+    User->>App: Clicks "Sign In"
+    App->>Amplify: signInWithRedirect()
+    Amplify->>User: window.location → Cognito /oauth2/authorize
+
+    User->>Cognito: Browser redirects to Hosted UI
+    Note over Cognito: Shows login form +<br/>"Sign in with sgts-gitlab"
+
+    alt Native Cognito Login
+        User->>Cognito: Enters email + password
+        Cognito->>Pool: Validate credentials
+        Pool-->>Cognito: ✓ Authenticated
+    else GitLab OIDC Login
+        User->>Cognito: Clicks "Sign in with sgts-gitlab"
+        Cognito->>GitLab: Redirect to GitLab /oauth/authorize
+        User->>GitLab: Authenticates with GitLab
+        GitLab-->>Cognito: Returns auth code
+        Cognito->>GitLab: Exchanges code for tokens
+        GitLab-->>Cognito: Returns ID token (sub, email, name)
+        Cognito->>Pool: Creates/updates federated user
+    end
+
+    Cognito->>User: Redirect to /auth/callback?code=XXXX
+
+    User->>App: Browser loads callback.vue
+    App->>Amplify: Amplify detects ?code= in URL
+    Amplify->>Pool: POST /oauth2/token (code + PKCE verifier)
+    Pool-->>Amplify: Returns access_token, id_token, refresh_token
+    Amplify->>Amplify: Stores tokens in localStorage
+
+    App->>Amplify: checkAuth() → getCurrentUser()
+    Amplify-->>App: Returns user + session
+    App->>App: Populates useState (user, idTokenClaims)
+    App->>User: navigateTo('/dashboard')
+```
+
+---
+
 ## Detailed Auth Flow (Authorization Code Grant)
 
 This is the OAuth 2.0 Authorization Code Grant flow. It is the most secure OAuth flow

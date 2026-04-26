@@ -52,6 +52,27 @@
           </div>
         </div>
 
+        <!-- API test card -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-icon">🧪</span>
+            <h2>Test API Call</h2>
+          </div>
+          <p class="card-sub">
+            Calls <code>GET /api/me</code> with your access token in the
+            <code>Authorization: Bearer</code> header. The server verifies the token.
+          </p>
+          <button class="btn btn-primary" @click="callApi" :disabled="apiLoading">
+            {{ apiLoading ? 'Calling...' : 'Call /api/me' }}
+          </button>
+          <div v-if="apiResult" class="token-block" style="margin-top: 1rem">
+            <pre>{{ apiResult }}</pre>
+          </div>
+          <div v-if="apiError" class="error-msg" style="margin-top: 1rem">
+            {{ apiError }}
+          </div>
+        </div>
+
         <!-- How it works card -->
         <div class="card card-full">
           <div class="card-header">
@@ -106,7 +127,35 @@
 // Nuxt will run middleware/auth.ts before rendering
 definePageMeta({ middleware: ['auth'] })
 
+import { fetchAuthSession } from 'aws-amplify/auth'
+
 const { user, idTokenClaims, logout } = useAuth()
+
+const apiLoading = ref(false)
+const apiResult = ref<string | null>(null)
+const apiError = ref<string | null>(null)
+
+const callApi = async () => {
+  apiLoading.value = true
+  apiResult.value = null
+  apiError.value = null
+  try {
+    // Get the access token from Amplify
+    const session = await fetchAuthSession()
+    const accessToken = session.tokens?.accessToken?.toString()
+    if (!accessToken) throw new Error('No access token')
+
+    // Call our backend API with the token
+    const data = await $fetch('/api/me', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+    apiResult.value = JSON.stringify(data, null, 2)
+  } catch (err: any) {
+    apiError.value = err?.data?.statusMessage || err?.message || 'API call failed'
+  } finally {
+    apiLoading.value = false
+  }
+}
 
 const displayName = computed(() => {
   return user.value?.name || user.value?.email?.split('@')[0] || 'there'
