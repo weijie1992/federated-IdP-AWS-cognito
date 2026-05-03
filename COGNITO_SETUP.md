@@ -7,51 +7,50 @@ Follow these steps in the AWS Console before running the Nuxt app.
 ## Step 1 — Create a User Pool
 
 1. Go to **AWS Console → Cognito → User Pools → Create user pool**
-2. Choose **"Traditional web application"** (this gives you Hosted UI support)
+2. Choose **"Single-page application (SPA)"** — Nuxt runs with `ssr: false` so it's a client-side SPA. This configures a public client (no secret) which is required for Amplify running in the browser.
 3. **Authentication providers:**
    - ✅ Check **Cognito user pool** (for native username/password)
    - We'll add GitLab OIDC in Step 4
 4. **Sign-in options:** check **Email**
-5. **Password policy:** keep defaults (or relax for dev)
-6. **MFA:** Optional (skip for now)
-7. **User account recovery:** keep defaults
-8. **Required attributes:** just `email` is enough
-9. **Email provider:** "Send email with Cognito" (free tier, no SES setup needed)
-10. **User pool name:** e.g. `my-demo-pool`
+5. **Self-registration:** leave enabled
+6. **Required attributes:** select `email` from the dropdown
+7. **Return URL:** `http://localhost:3000/auth/callback`
+8. Click **Create user directory**
+
+![Cognito create user pool](docs/images/Cognito-create-user-pool.webp)
 
 ---
 
-## Step 2 — Configure the Hosted UI Domain
+## Step 2 — Note Your Cognito Domain
 
-The Hosted UI is Cognito's managed login page — this is what shows the
-"username/password" form AND the "Login with GitLab" button.
+The quick setup flow auto-creates the domain. You just need to find and note it down.
 
-1. In your new User Pool → **App integration → Domain**
-2. Click **"Create Cognito domain"**
-3. Enter a prefix: e.g. `my-demo-app`
-4. Your domain becomes: `https://my-demo-app.auth.ap-southeast-1.amazoncognito.com`
-5. **Save this URL** — it goes into `NUXT_PUBLIC_COGNITO_DOMAIN`
+1. Go to **Branding → Domain** in the left sidebar
+2. Under **"Cognito domain"** copy the full URL
+   - Format: `https://<prefix>.auth.ap-southeast-1.amazoncognito.com`
+3. **Save this URL** — it goes into `NUXT_PUBLIC_COGNITO_DOMAIN`
+
+> If no domain exists (manual setup path), click **"Edit"** next to Cognito domain and enter a prefix e.g. `my-demo-app`.
 
 ---
 
-## Step 3 — Create an App Client
+## Step 3 — Verify the App Client
 
-1. Go to **App integration → App clients → Create app client**
-2. **App client name:** `nuxt-demo-client`
-3. **App type:** Public client (no client secret — our Nuxt app runs in the browser)
-4. **Authentication flows:** keep `ALLOW_USER_SRP_AUTH`, `ALLOW_REFRESH_TOKEN_AUTH`
-5. **Hosted UI settings:**
+The quick setup flow auto-creates the App Client. You just need to verify and update two things.
+
+1. Go to **Applications → App clients** → click into your app client
+2. Verify **Client secret** is empty (public client — no secret)
+3. Click the **Login pages** tab → **Edit** and confirm/fix:
    - **Allowed callback URLs:** `http://localhost:3000/auth/callback`
-   - **Allowed sign-out URLs:** `http://localhost:3000/`
-   - **Identity providers:** Cognito User Pool (add GitLab in Step 4)
-   - **OAuth grant types:** ✅ Authorization code grant
-   - **OpenID Connect scopes:** ✅ openid, ✅ email, ✅ profile
-6. Click **Create**
+   - **Allowed sign-out URLs:** `http://localhost:3000/` (add this if empty)
+   - **OAuth grant types:** Authorization code grant
+   - **OpenID Connect scopes:** `openid`, `email`, `profile` (remove `phone` if present)
+4. Save
 
-> ⚠️  localhost callback is allowed! Cognito does support it for dev.
-> Just make sure the URL matches EXACTLY — including trailing slash.
+> ⚠️ The callback URL must match EXACTLY — including the trailing slash on the sign-out URL.
 
 After creating, note down:
+
 - **Client ID** → `NUXT_PUBLIC_COGNITO_CLIENT_ID`
 - **User Pool ID** (from Overview tab) → `NUXT_PUBLIC_COGNITO_USER_POOL_ID`
 
@@ -64,41 +63,72 @@ After creating, note down:
 
 ### 4a — Create OAuth App in GitLab
 
-1. Go to your GitLab instance → **Profile → Applications → Add new application**
+1. Go to your GitLab instance → **Profile → Access → Applications → Add new application**
 2. Fill in:
    - **Name:** `cognito-demo`
-   - **Redirect URI:**
+   - **Redirect URI:** your Cognito domain + `/oauth2/idpresponse`
      ```
-     https://your-prefix.auth.ap-southeast-1.amazoncognito.com/oauth2/idpresponse
+     https://ap-southeast-106mrderdf.auth.ap-southeast-1.amazoncognito.com/oauth2/idpresponse
      ```
-     (This is the Cognito domain + `/oauth2/idpresponse` — NOT your localhost)
+
+> **Why `/oauth2/idpresponse`?**
+> This is a fixed built-in path on every Cognito domain — you don't configure it, it just exists.
+> Cognito exposes several fixed OAuth endpoints:
+> - `/oauth2/authorize` — starts a login (your app redirects here)
+> - `/oauth2/token` — exchanges auth code for tokens
+> - `/oauth2/idpresponse` — receives the callback **from external IdPs like GitLab**
+>
+> When Cognito redirects the user to GitLab, it tells GitLab to send the auth code back to this URL.
+> GitLab redirects to `/oauth2/idpresponse?code=XXXX`, Cognito validates the code with GitLab,
+> then continues the flow back to your app. You only need to know this URL to configure GitLab.
+
+   - **Confidential:** leave checked
    - **Scopes:** ✅ openid, ✅ email, ✅ profile
+
 3. Save — copy the **Application ID** and **Secret**
 
 ### 4b — Add IdP in Cognito
 
-1. Go to your User Pool → **Sign-in experience → Federated identity provider sign-in**
-2. Click **"Add identity provider" → OpenID Connect**
-3. Fill in:
-   - **Provider name:** `sgts-gitlab` (must match exactly what you want displayed)
+1. Go to **Authentication → Social and external providers** in the left sidebar
+2. Click **"Add identity provider"**
+3. Select **"OpenID Connect (OIDC)"**
+4. Fill in:
+   - **Provider name:** `sgts-gitlab` (this is the button label shown on the login page)
    - **Client ID:** paste your GitLab Application ID
    - **Client secret:** paste your GitLab Secret
-   - **Authorized scopes:** `openid email profile`
-   - **Issuer URL:** `https://your-gitlab-instance.com`
-     (Cognito will auto-discover `/.well-known/openid-configuration`)
-4. **Attribute mapping:**
-   | Cognito attribute | OIDC claim |
-   |---|---|
-   | email | email |
-   | username | sub |
-   | name | name |
-5. Save
+   - **Authorized scopes:** `openid email profile` (space-separated)
+   - **Attribute request method:** GET
+   - **Setup method:** Auto fill through issuer URL
+   - **Issuer URL:** `https://sgts.gitlab-dedicated.com` (Cognito auto-discovers the OIDC endpoints)
+5. **Attribute mapping** — map Cognito attributes to GitLab OIDC claims:
+   - `email` → `email`
+   - Add another attribute: `name` → `name`
+
+   > **Why is mapping needed?**
+   > GitLab and Cognito are separate systems with different data models. When a user logs in via
+   > GitLab, Cognito receives a GitLab ID token with claims like `email`, `name`, `sub`. The mapping
+   > tells Cognito how to translate these into its own User Pool attributes.
+   >
+   > Without mapping, Cognito wouldn't know which GitLab field is the user's email — the user
+   > record in Cognito would be missing attributes and your app's `idTokenClaims.email` would be empty.
+   >
+   > Note: `sub` (GitLab's unique numeric user ID) automatically maps to `username` — this is why
+   > federated users get names like `sgts-gitlab_4162` (provider name + GitLab `sub` value).
+
+6. Save
 
 ### 4c — Enable GitLab in your App Client
 
-1. Go to your App Client → **Hosted UI → Edit**
-2. Under **Identity providers** → check `sgts-gitlab`
-3. Save
+1. Go to **Applications → App clients** → click your app client
+2. Click **Login pages** tab → **Edit**
+3. Under **Identity providers** → check `sgts-gitlab`
+4. Save
+
+> **Why is this step needed?**
+> Adding the GitLab IdP in Step 4b registers it at the User Pool level — but each App Client
+> controls which identity providers its login page actually shows. If you skip this step, the
+> "Sign in with sgts-gitlab" button simply won't appear on the Hosted UI, even though the IdP
+> is fully configured. You must explicitly enable each IdP per App Client.
 
 ---
 
@@ -121,6 +151,7 @@ cp .env.example .env
 ```
 
 Edit `.env`:
+
 ```env
 NUXT_PUBLIC_COGNITO_USER_POOL_ID=ap-southeast-1_XXXXXXXXX
 NUXT_PUBLIC_COGNITO_CLIENT_ID=<your app client id>
@@ -142,6 +173,7 @@ Visit `http://localhost:3000`
 
 Click **"Sign in with Cognito"** — you'll be redirected to Cognito's Hosted UI.
 You'll see:
+
 - A username/password form (for your native Cognito user)
 - A "Sign in with sgts-gitlab" button (if you did Step 4)
 
@@ -164,10 +196,10 @@ pages/dashboard.vue          — Protected page (requires auth middleware)
 
 ## Common Issues
 
-| Problem | Fix |
-|---|---|
-| `redirect_mismatch` error | Your callback URL in .env doesn't exactly match what's in Cognito App Client |
-| Stuck on callback page | Check browser console — usually a CORS or wrong domain issue |
-| "UserUnAuthenticated" on refresh | Normal if access token expired and no refresh token — just login again |
-| GitLab button not showing | Check that sgts-gitlab IdP is enabled in the App Client's Hosted UI settings |
-| `invalid_client` error | You may have generated a client secret — delete the app client and recreate without one |
+| Problem                          | Fix                                                                                     |
+| -------------------------------- | --------------------------------------------------------------------------------------- |
+| `redirect_mismatch` error        | Your callback URL in .env doesn't exactly match what's in Cognito App Client            |
+| Stuck on callback page           | Check browser console — usually a CORS or wrong domain issue                            |
+| "UserUnAuthenticated" on refresh | Normal if access token expired and no refresh token — just login again                  |
+| GitLab button not showing        | Check that sgts-gitlab IdP is enabled in the App Client's Hosted UI settings            |
+| `invalid_client` error           | You may have generated a client secret — delete the app client and recreate without one |
